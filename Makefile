@@ -1,4 +1,4 @@
-DOCKER_REPO := ghcr.io/deframer/news-deframer
+DOCKER_REPO := ghcr.io/andremariscode/news-deframer
 BUILD_DIR := bin
 CMD_DIR := cmd
 DB_IMAGE := pgduckdb/pgduckdb:18-main
@@ -73,10 +73,10 @@ tidy: gen
 	go mod tidy
 
 gen:
-	goa gen github.com/deframer/news-deframer/pkg/design
+	goa gen github.com/AndreMarisCode/news-deframer/pkg/design
 
 example:
-	goa example github.com/deframer/news-deframer/pkg/design && mkdir -p pkg/service && for f in *.go; do [ -e "$$f" ] || continue; if [ -e "pkg/service/$$f" ]; then rm -f "$$f"; else mv -f "$$f" "pkg/service/$$f"; fi; done
+	goa example github.com/AndreMarisCode/news-deframer/pkg/design && mkdir -p pkg/service && for f in *.go; do [ -e "$$f" ] || continue; if [ -e "pkg/service/$$f" ]; then rm -f "$$f"; else mv -f "$$f" "pkg/service/$$f"; fi; done
 
 docker-all: $(addprefix docker-,$(notdir $(wildcard build/package/*)))
 

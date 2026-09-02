@@ -3,7 +3,7 @@ package service
 import (
 	"context"
 
-	web "github.com/deframer/news-deframer/gen/web"
+	web "github.com/AndreMarisCode/news-deframer/gen/web"
 )
 
 // NewWeb returns the web service implementation.

@@ -3,7 +3,7 @@ package think
 import (
 	"fmt"
 
-	"github.com/deframer/news-deframer/pkg/database"
+	"github.com/AndreMarisCode/news-deframer/pkg/database"
 )
 
 type fail struct{}

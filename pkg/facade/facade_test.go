@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/deframer/news-deframer/pkg/database"
+	"github.com/AndreMarisCode/news-deframer/pkg/database"
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/assert"
 )

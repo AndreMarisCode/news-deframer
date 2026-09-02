@@ -5,8 +5,8 @@ import (
 	"embed"
 	"fmt"
 
-	"github.com/deframer/news-deframer/pkg/config"
-	"github.com/deframer/news-deframer/pkg/database"
+	"github.com/AndreMarisCode/news-deframer/pkg/config"
+	"github.com/AndreMarisCode/news-deframer/pkg/database"
 )
 
 //go:embed prompts/*.md

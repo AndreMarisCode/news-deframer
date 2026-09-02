@@ -12,7 +12,7 @@ RUN go mod download
 
 COPY . .
 
-RUN goa gen github.com/deframer/news-deframer/pkg/design
+RUN goa gen github.com/AndreMarisCode/news-deframer/pkg/design
 
 # We disable CGO for a static binary (easier for Alpine/Scratch)
 RUN CGO_ENABLED=0 GOOS=${TARGETOS} GOARCH=${TARGETARCH} go build -o /out/ ./cmd/service ./cmd/admin ./cmd/migration

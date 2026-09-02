@@ -5,7 +5,7 @@ import (
 	"os"
 	"strings"
 
-	categorypkg "github.com/deframer/news-deframer/pkg/category"
+	categorypkg "github.com/AndreMarisCode/news-deframer/pkg/category"
 )
 
 func validateCategoryList(categories []string) []string {

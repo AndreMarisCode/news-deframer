@@ -3,8 +3,8 @@ package main
 import (
 	"context"
 
-	"github.com/deframer/news-deframer/pkg/config"
-	"github.com/deframer/news-deframer/pkg/database"
+	"github.com/AndreMarisCode/news-deframer/pkg/config"
+	"github.com/AndreMarisCode/news-deframer/pkg/database"
 	"github.com/joho/godotenv"
 	"goa.design/clue/log"
 )

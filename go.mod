@@ -1,4 +1,4 @@
-module github.com/deframer/news-deframer
+module github.com/AndreMarisCode/news-deframer
 
 go 1.26.5
 

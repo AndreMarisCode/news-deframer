@@ -11,11 +11,11 @@ import (
 	"sync"
 	"syscall"
 
-	infra "github.com/deframer/news-deframer/gen/infra"
-	mobile "github.com/deframer/news-deframer/gen/mobile"
-	openapi "github.com/deframer/news-deframer/gen/openapi"
-	web "github.com/deframer/news-deframer/gen/web"
-	service "github.com/deframer/news-deframer/pkg/service"
+	infra "github.com/AndreMarisCode/news-deframer/gen/infra"
+	mobile "github.com/AndreMarisCode/news-deframer/gen/mobile"
+	openapi "github.com/AndreMarisCode/news-deframer/gen/openapi"
+	web "github.com/AndreMarisCode/news-deframer/gen/web"
+	service "github.com/AndreMarisCode/news-deframer/pkg/service"
 	"goa.design/clue/debug"
 	"goa.design/clue/log"
 )

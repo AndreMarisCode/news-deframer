@@ -6,7 +6,7 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/deframer/news-deframer/pkg/config"
+	"github.com/AndreMarisCode/news-deframer/pkg/config"
 	"gorm.io/driver/postgres"
 	"gorm.io/gorm"
 )

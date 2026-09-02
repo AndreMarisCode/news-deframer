@@ -7,8 +7,8 @@ import (
 	"sync"
 	"time"
 
-	categorypkg "github.com/deframer/news-deframer/pkg/category"
-	"github.com/deframer/news-deframer/pkg/database"
+	categorypkg "github.com/AndreMarisCode/news-deframer/pkg/category"
+	"github.com/AndreMarisCode/news-deframer/pkg/database"
 	"goa.design/clue/log"
 	"google.golang.org/genai"
 )

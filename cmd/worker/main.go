@@ -9,10 +9,10 @@ import (
 	"os/signal"
 	"syscall"
 
-	"github.com/deframer/news-deframer/pkg/config"
-	"github.com/deframer/news-deframer/pkg/database"
-	applog "github.com/deframer/news-deframer/pkg/logger"
-	"github.com/deframer/news-deframer/pkg/syncer"
+	"github.com/AndreMarisCode/news-deframer/pkg/config"
+	"github.com/AndreMarisCode/news-deframer/pkg/database"
+	applog "github.com/AndreMarisCode/news-deframer/pkg/logger"
+	"github.com/AndreMarisCode/news-deframer/pkg/syncer"
 	"goa.design/clue/log"
 )
 

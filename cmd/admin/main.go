@@ -5,8 +5,8 @@ import (
 	"fmt"
 	"os"
 
-	"github.com/deframer/news-deframer/pkg/config"
-	applog "github.com/deframer/news-deframer/pkg/logger"
+	"github.com/AndreMarisCode/news-deframer/pkg/config"
+	applog "github.com/AndreMarisCode/news-deframer/pkg/logger"
 	"github.com/spf13/cobra"
 )
 

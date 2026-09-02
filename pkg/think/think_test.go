@@ -4,9 +4,9 @@ import (
 	"context"
 	"testing"
 
-	categorypkg "github.com/deframer/news-deframer/pkg/category"
-	"github.com/deframer/news-deframer/pkg/config"
-	"github.com/deframer/news-deframer/pkg/database"
+	categorypkg "github.com/AndreMarisCode/news-deframer/pkg/category"
+	"github.com/AndreMarisCode/news-deframer/pkg/config"
+	"github.com/AndreMarisCode/news-deframer/pkg/database"
 	"github.com/stretchr/testify/assert"
 )
 

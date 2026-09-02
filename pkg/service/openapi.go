@@ -4,8 +4,8 @@ import (
 	"context"
 	"fmt"
 
-	openapi "github.com/deframer/news-deframer/gen/openapi"
-	"github.com/deframer/news-deframer/pkg/openapiutil"
+	openapi "github.com/AndreMarisCode/news-deframer/gen/openapi"
+	"github.com/AndreMarisCode/news-deframer/pkg/openapiutil"
 	"goa.design/clue/log"
 )
 

@@ -20,4 +20,15 @@ var _ = Service("infra", func() {
 			})
 		})
 	})
+
+	Method("build-info", func() {
+		Description("Identifies the repository that produced this service build.")
+		Result(String)
+		HTTP(func() {
+			GET("/build-info")
+			Response(StatusOK, func() {
+				ContentType("text/plain")
+			})
+		})
+	})
 })

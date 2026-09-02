@@ -3,8 +3,8 @@ package think
 import (
 	"fmt"
 
-	categorypkg "github.com/deframer/news-deframer/pkg/category"
-	"github.com/deframer/news-deframer/pkg/database"
+	categorypkg "github.com/AndreMarisCode/news-deframer/pkg/category"
+	"github.com/AndreMarisCode/news-deframer/pkg/database"
 )
 
 func validateAndNormalizeThinkResult(language string, res *database.ThinkResult, ignoreCategoryErrors bool) error {

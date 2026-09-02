@@ -13,7 +13,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/deframer/news-deframer/pkg/config"
+	"github.com/AndreMarisCode/news-deframer/pkg/config"
 	"github.com/google/uuid"
 	"goa.design/clue/log"
 	"gorm.io/driver/postgres"

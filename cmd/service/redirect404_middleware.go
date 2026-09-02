@@ -5,7 +5,7 @@ import (
 	"net/http"
 	"strings"
 
-	"github.com/deframer/news-deframer/pkg/config"
+	"github.com/AndreMarisCode/news-deframer/pkg/config"
 )
 
 type responseRecorder struct {

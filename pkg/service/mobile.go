@@ -3,9 +3,9 @@ package service
 import (
 	"context"
 
-	web "github.com/deframer/news-deframer/gen/web"
+	web "github.com/AndreMarisCode/news-deframer/gen/web"
 
-	mobile "github.com/deframer/news-deframer/gen/mobile"
+	mobile "github.com/AndreMarisCode/news-deframer/gen/mobile"
 	"goa.design/goa/v3/security"
 )
 

@@ -10,10 +10,10 @@ import (
 	"strings"
 	"text/tabwriter"
 
-	"github.com/deframer/news-deframer/pkg/database"
-	"github.com/deframer/news-deframer/pkg/downloader"
-	"github.com/deframer/news-deframer/pkg/syncer"
-	"github.com/deframer/news-deframer/pkg/util/netutil"
+	"github.com/AndreMarisCode/news-deframer/pkg/database"
+	"github.com/AndreMarisCode/news-deframer/pkg/downloader"
+	"github.com/AndreMarisCode/news-deframer/pkg/syncer"
+	"github.com/AndreMarisCode/news-deframer/pkg/util/netutil"
 	"github.com/google/uuid"
 	"github.com/spf13/cobra"
 )

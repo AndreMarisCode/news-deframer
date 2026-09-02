@@ -7,10 +7,10 @@ import (
 	"strings"
 	"time"
 
-	web "github.com/deframer/news-deframer/gen/web"
-	"github.com/deframer/news-deframer/pkg/config"
-	"github.com/deframer/news-deframer/pkg/database"
-	"github.com/deframer/news-deframer/pkg/facade"
+	web "github.com/AndreMarisCode/news-deframer/gen/web"
+	"github.com/AndreMarisCode/news-deframer/pkg/config"
+	"github.com/AndreMarisCode/news-deframer/pkg/database"
+	"github.com/AndreMarisCode/news-deframer/pkg/facade"
 	"goa.design/clue/log"
 	"goa.design/goa/v3/security"
 )

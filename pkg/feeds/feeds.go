@@ -12,7 +12,7 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/deframer/news-deframer/pkg/config"
+	"github.com/AndreMarisCode/news-deframer/pkg/config"
 	"github.com/mmcdole/gofeed"
 	ext "github.com/mmcdole/gofeed/extensions"
 	"goa.design/clue/log"

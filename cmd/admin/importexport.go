@@ -11,8 +11,8 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/deframer/news-deframer/pkg/database"
-	"github.com/deframer/news-deframer/pkg/util/netutil"
+	"github.com/AndreMarisCode/news-deframer/pkg/database"
+	"github.com/AndreMarisCode/news-deframer/pkg/util/netutil"
 	"github.com/google/uuid"
 	"github.com/spf13/cobra"
 )
