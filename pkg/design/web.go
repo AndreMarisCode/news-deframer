@@ -125,6 +125,23 @@ var DomainComparisonPayload = Type("DomainComparisonPayload", func() {
 	Required("domain_a", "domain_b", "lang")
 })
 
+var ItemsPayload = Type("ItemsPayload", func() {
+	Description("List analyzed items of all enabled feeds in the order they were analyzed or last changed.")
+	Extend(BasicAuthPayload)
+	Attribute("since", String, "Only items analyzed or changed at or after this time (RFC 3339). Ignored when cursor is set.", func() {
+		Format(FormatDateTime)
+	})
+	Attribute("cursor", String, "Value of next_cursor from the previous response; continues right after the last delivered item")
+	Attribute("limit", Int, "Maximum results", func() {
+		Default(100)
+		Minimum(1)
+		Maximum(500)
+	})
+	Attribute("lang", String, "Optional language code filter, e.g. de")
+	Attribute("country", String, "Optional country code filter, e.g. DE")
+	Attribute("root", String, "Optional root domain filter")
+})
+
 var _ = Service("web", func() {
 	Description("Browser/web-facing API contract.")
 	Security(BasicAuth)
@@ -134,6 +151,25 @@ var _ = Service("web", func() {
 
 	Error("not_found", String, "Resource not found")
 	defineWebMethods()
+
+	// Only on the web service: incremental stream for server-side consumers.
+	Method("items", func() {
+		Description("List analyzed items across all enabled feeds, oldest change first. Poll with the returned next_cursor to receive only new or changed items.")
+		Payload(ItemsPayload)
+		Result(ItemsPage)
+		Error("bad_request", String, "Invalid parameter")
+		HTTP(func() {
+			GET("/items")
+			Param("since")
+			Param("cursor")
+			Param("limit")
+			Param("lang")
+			Param("country")
+			Param("root")
+			Response(StatusOK)
+			Response("bad_request", StatusBadRequest)
+		})
+	})
 })
 
 func defineWebMethods() {

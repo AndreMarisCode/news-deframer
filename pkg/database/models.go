@@ -186,7 +186,7 @@ func (j *MediaContent) Scan(value interface{}) error {
 type Item struct {
 	ID              uuid.UUID     `gorm:"primaryKey;type:uuid"`
 	CreatedAt       time.Time     `gorm:"not null;default:now()"`
-	UpdatedAt       time.Time     `gorm:"not null;default:now()"`
+	UpdatedAt       time.Time     `gorm:"not null;default:now();index"` // index serves the item stream (/api/items)
 	Hash            string        `gorm:"type:char(64);uniqueIndex:idx_hash_feed_url;uniqueIndex:idx_hash_feed;not null"`
 	FeedID          uuid.UUID     `gorm:"type:uuid;index;uniqueIndex:idx_feed_url;uniqueIndex:idx_hash_feed_url;uniqueIndex:idx_hash_feed;not null"`
 	Feed            Feed          `gorm:"foreignKey:FeedID;references:ID;constraint:OnUpdate:CASCADE,OnDelete:CASCADE;"`

@@ -1086,3 +1086,7 @@ func captureOutput(f func()) string {
 	_, _ = io.Copy(&buf, r)
 	return buf.String()
 }
+
+func (m *MockRepo) FindAnalyzedItemsStream(q database.ItemStreamQuery) ([]database.StreamItem, error) {
+	return nil, nil
+}

@@ -13,6 +13,10 @@ import (
 
 const MaxItemsForRootDomain = 30
 
+// ItemStreamLag keeps the item stream slightly behind the clock, so that an item whose
+// transaction commits a moment late is not skipped by a consumer that already moved on.
+const ItemStreamLag = 5 * time.Second
+
 type DomainEntry struct {
 	Domain    string               `json:"domain"`
 	Language  string               `json:"language"`
@@ -31,6 +35,8 @@ type Facade interface {
 	GetDomainComparison(ctx context.Context, domainA string, domainB string, language string, date *time.Time, days int) ([]database.DomainComparison, error)
 	GetArticlesByTrend(ctx context.Context, term string, domain string, date *time.Time, days int, offset int, limit int) ([]database.AnalyzedArticle, error)
 	GetSentimentsByTrend(ctx context.Context, term string, domain string, date *time.Time, days int) (*database.SentimentItem, error)
+	// GetItemStream returns up to q.Limit items and whether more are available right now.
+	GetItemStream(ctx context.Context, q database.ItemStreamQuery) ([]database.StreamItem, bool, error)
 }
 
 type facade struct {
@@ -154,4 +160,24 @@ func (f *facade) GetArticlesByTrend(ctx context.Context, term string, domain str
 
 func (f *facade) GetSentimentsByTrend(ctx context.Context, term string, domain string, date *time.Time, days int) (*database.SentimentItem, error) {
 	return f.repo.GetSentimentsByTrend(term, domain, date, days)
+}
+
+func (f *facade) GetItemStream(ctx context.Context, q database.ItemStreamQuery) ([]database.StreamItem, bool, error) {
+	if q.Limit <= 0 {
+		return []database.StreamItem{}, false, nil
+	}
+	if q.Until.IsZero() {
+		q.Until = time.Now().Add(-ItemStreamLag)
+	}
+
+	limit := q.Limit
+	q.Limit = limit + 1 // one extra row tells whether another page exists
+	items, err := f.repo.FindAnalyzedItemsStream(q)
+	if err != nil {
+		return nil, false, err
+	}
+	if len(items) > limit {
+		return items[:limit], true, nil
+	}
+	return items, false, nil
 }

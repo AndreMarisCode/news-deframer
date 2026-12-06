@@ -186,3 +186,26 @@ var AnalyzedSiteItem = Type("AnalyzedSiteItem", func() {
 	})
 	Required("url", "rating", "pubDate", "authors")
 })
+
+var StreamItem = Type("StreamItem", func() {
+	Description("Full analyzed item with its stable id and feed metadata.")
+	Extend(AnalyzedItem)
+	Attribute("id", String, "Stable item id", func() {
+		Format(FormatUUID)
+	})
+	Attribute("domain", String, "Root domain of the feed")
+	Attribute("language", String, "Language code")
+	Attribute("country", String, "Country code")
+	Attribute("updated_at", String, "Time the item was analyzed or last changed", func() {
+		Format(FormatDateTime)
+	})
+	Required("id", "domain", "updated_at")
+})
+
+var ItemsPage = Type("ItemsPage", func() {
+	Description("One page of the item stream.")
+	Attribute("items", ArrayOf(StreamItem), "Items, oldest change first")
+	Attribute("next_cursor", String, "Pass as cursor in the next request. Unchanged when the page is empty.")
+	Attribute("has_more", Boolean, "True when more items are available right now")
+	Required("items", "has_more")
+})

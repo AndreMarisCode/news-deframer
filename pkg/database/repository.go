@@ -187,6 +187,61 @@ func (a AnalyzedItem) MarshalJSON() ([]byte, error) {
 	return json.Marshal(result)
 }
 
+// StreamItem is an analyzed item together with its stable id and feed metadata.
+type StreamItem struct {
+	AnalyzedItem `gorm:"embedded"`
+	ID           uuid.UUID
+	UpdatedAt    time.Time
+	Domain       string `gorm:"column:stream_domain"`
+	Language     string `gorm:"column:stream_language"`
+	Country      string `gorm:"column:stream_country"`
+}
+
+// ItemStreamQuery selects a page of the item stream ordered by (updated_at, id).
+type ItemStreamQuery struct {
+	// AfterTime/AfterID continue right after the last delivered item. They win over Since.
+	AfterTime *time.Time
+	AfterID   *uuid.UUID
+	// Since includes items changed at or after this time.
+	Since *time.Time
+	// Until excludes items changed after this time (also hides thinker locks, which live in the future).
+	Until      time.Time
+	Language   string
+	Country    string
+	RootDomain string
+	Limit      int
+}
+
+// analyzedItemSelect loads an item with llm model, user tags and sentiments.
+// It needs the joins on feeds, trends and supported_tags.
+const analyzedItemSelect = `items.*, 
+		NULLIF(items.think_result->>'llm_model', '') AS llm_model,
+		CASE WHEN COALESCE(feeds.tags, '{}'::text[]) && supported_tags.supported_tags THEN supported_tags.supported_tags ELSE '{}'::text[] END AS tags,
+		CASE WHEN trends.sentiments IS NOT NULL AND trends.sentiments <> '{}'::jsonb THEN
+			jsonb_build_object(
+				'valence', (trends.sentiments->>'v')::double precision,
+				'arousal', (trends.sentiments->>'a')::double precision,
+				'dominance', (trends.sentiments->>'d')::double precision,
+				'joy', (trends.sentiments->>'j')::double precision,
+				'anger', (trends.sentiments->>'a_n')::double precision,
+				'sadness', (trends.sentiments->>'s')::double precision,
+				'fear', (trends.sentiments->>'f')::double precision,
+				'disgust', (trends.sentiments->>'d_g')::double precision
+			)
+		ELSE NULL END as sentiments,
+		CASE WHEN trends.sentiments_deframed IS NOT NULL AND trends.sentiments_deframed <> '{}'::jsonb THEN
+			jsonb_build_object(
+				'valence', (trends.sentiments_deframed->>'v')::double precision,
+				'arousal', (trends.sentiments_deframed->>'a')::double precision,
+				'dominance', (trends.sentiments_deframed->>'d')::double precision,
+				'joy', (trends.sentiments_deframed->>'j')::double precision,
+				'anger', (trends.sentiments_deframed->>'a_n')::double precision,
+				'sadness', (trends.sentiments_deframed->>'s')::double precision,
+				'fear', (trends.sentiments_deframed->>'f')::double precision,
+				'disgust', (trends.sentiments_deframed->>'d_g')::double precision
+			)
+		ELSE NULL END as sentiments_deframed`
+
 type Repository interface {
 	FindFeedByUrl(u *url.URL) (*Feed, error)
 	FindFeedByUrlAndAvailability(u *url.URL, onlyEnabled bool) (*Feed, error)
@@ -231,6 +286,7 @@ type Repository interface {
 	GetSentimentsByTrend(term string, domain string, date *time.Time, days int) (*SentimentItem, error)
 	FindAnalyzedItemsByRootDomain(rootDomain string, limit int) ([]AnalyzedItem, error)
 	FindFirstAnalyzedItemByUrl(u *url.URL) (*AnalyzedItem, error)
+	FindAnalyzedItemsStream(q ItemStreamQuery) ([]StreamItem, error)
 }
 
 type repository struct {
@@ -1171,33 +1227,7 @@ func (r *repository) FindAnalyzedItemsByRootDomain(rootDomain string, limit int)
 
 func (r *repository) FindFirstAnalyzedItemByUrl(u *url.URL) (*AnalyzedItem, error) {
 	var item AnalyzedItem
-	query := `items.*, 
-		NULLIF(items.think_result->>'llm_model', '') AS llm_model,
-		CASE WHEN COALESCE(feeds.tags, '{}'::text[]) && supported_tags.supported_tags THEN supported_tags.supported_tags ELSE '{}'::text[] END AS tags,
-		CASE WHEN trends.sentiments IS NOT NULL AND trends.sentiments <> '{}'::jsonb THEN
-			jsonb_build_object(
-				'valence', (trends.sentiments->>'v')::double precision,
-				'arousal', (trends.sentiments->>'a')::double precision,
-				'dominance', (trends.sentiments->>'d')::double precision,
-				'joy', (trends.sentiments->>'j')::double precision,
-				'anger', (trends.sentiments->>'a_n')::double precision,
-				'sadness', (trends.sentiments->>'s')::double precision,
-				'fear', (trends.sentiments->>'f')::double precision,
-				'disgust', (trends.sentiments->>'d_g')::double precision
-			)
-		ELSE NULL END as sentiments,
-		CASE WHEN trends.sentiments_deframed IS NOT NULL AND trends.sentiments_deframed <> '{}'::jsonb THEN
-			jsonb_build_object(
-				'valence', (trends.sentiments_deframed->>'v')::double precision,
-				'arousal', (trends.sentiments_deframed->>'a')::double precision,
-				'dominance', (trends.sentiments_deframed->>'d')::double precision,
-				'joy', (trends.sentiments_deframed->>'j')::double precision,
-				'anger', (trends.sentiments_deframed->>'a_n')::double precision,
-				'sadness', (trends.sentiments_deframed->>'s')::double precision,
-				'fear', (trends.sentiments_deframed->>'f')::double precision,
-				'disgust', (trends.sentiments_deframed->>'d_g')::double precision
-			)
-		ELSE NULL END as sentiments_deframed`
+	query := analyzedItemSelect
 
 	if err := r.db.Model(&Item{}).
 		Select(query).
@@ -1213,6 +1243,51 @@ func (r *repository) FindFirstAnalyzedItemByUrl(u *url.URL) (*AnalyzedItem, erro
 		return nil, err
 	}
 	return &item, nil
+}
+
+// FindAnalyzedItemsStream returns analyzed items of all enabled feeds ordered by (updated_at, id) ascending.
+// updated_at moves whenever an item is analyzed or changed, so a consumer that remembers the last
+// delivered (updated_at, id) receives every new or changed item exactly once per change.
+func (r *repository) FindAnalyzedItemsStream(q ItemStreamQuery) ([]StreamItem, error) {
+	items := []StreamItem{}
+	if q.Limit <= 0 {
+		return items, nil
+	}
+
+	query := r.db.Model(&Item{}).
+		Select(analyzedItemSelect+`,
+		COALESCE(feeds.root_domain, '') AS stream_domain,
+		COALESCE(items.language, feeds.language, '') AS stream_language,
+		feeds.country AS stream_country`).
+		Joins("JOIN feeds ON feeds.id = items.feed_id").
+		Joins("LEFT JOIN trends ON trends.item_id = items.id").
+		Joins("CROSS JOIN (SELECT ?::text[] AS supported_tags) AS supported_tags", SupportedUserTags).
+		Where("feeds.enabled = ? AND feeds.deleted_at IS NULL", true).
+		Where("items.think_result IS NOT NULL AND items.think_error IS NULL AND items.think_error_count = 0").
+		Where("items.updated_at <= ?", q.Until)
+
+	if q.AfterTime != nil && q.AfterID != nil {
+		query = query.Where("(items.updated_at, items.id) > (?, ?)", *q.AfterTime, *q.AfterID)
+	} else if q.Since != nil {
+		query = query.Where("items.updated_at >= ?", *q.Since)
+	}
+	if q.Language != "" {
+		query = query.Where("LOWER(COALESCE(items.language, feeds.language, '')) = LOWER(?)", q.Language)
+	}
+	if q.Country != "" {
+		query = query.Where("UPPER(feeds.country) = UPPER(?)", q.Country)
+	}
+	if q.RootDomain != "" {
+		query = query.Where("feeds.root_domain = ?", q.RootDomain)
+	}
+
+	if err := query.
+		Order("items.updated_at ASC, items.id ASC").
+		Limit(q.Limit).
+		Find(&items).Error; err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 func (r *repository) GetArticlesByTrend(term string, domain string, date *time.Time, days int, offset int, limit int) ([]AnalyzedArticle, error) {

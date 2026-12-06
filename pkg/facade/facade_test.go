@@ -32,6 +32,7 @@ type mockRepo struct {
 	findItemsByRootDomain         func(rootDomain string, limit int) ([]database.Item, error)
 	findAnalyzedItemsByRootDomain func(rootDomain string, limit int) ([]database.AnalyzedItem, error)
 	findFirstAnalyzedItemByUrl    func(u *url.URL) (*database.AnalyzedItem, error)
+	findAnalyzedItemsStream       func(q database.ItemStreamQuery) ([]database.StreamItem, error)
 	getTopTrendByDomain           func(domain string, language string, date *time.Time, days int) ([]database.TrendMetric, error)
 	getContextByDomain            func(term string, domain string, language string, date *time.Time, days int) ([]database.TrendContext, error)
 	getLifecycleByDomain          func(term string, domain string, language string, date *time.Time, days int) ([]database.Lifecycle, error)
@@ -715,5 +716,49 @@ func TestGetArticlesByTrend(t *testing.T) {
 		res, err := f.GetArticlesByTrend(ctx, term, domain, date, days, 0, 10)
 		assert.Error(t, err)
 		assert.Nil(t, res)
+	})
+}
+
+func (m *mockRepo) FindAnalyzedItemsStream(q database.ItemStreamQuery) ([]database.StreamItem, error) {
+	if m.findAnalyzedItemsStream != nil {
+		return m.findAnalyzedItemsStream(q)
+	}
+	return nil, nil
+}
+
+func TestGetItemStream(t *testing.T) {
+	ctx := context.Background()
+	rows := make([]database.StreamItem, 3)
+
+	t.Run("asks for one extra row and reports has_more", func(t *testing.T) {
+		var got database.ItemStreamQuery
+		f := New(ctx, nil, &mockRepo{
+			findAnalyzedItemsStream: func(q database.ItemStreamQuery) ([]database.StreamItem, error) {
+				got = q
+				return rows, nil
+			},
+		})
+
+		before := time.Now()
+		items, hasMore, err := f.GetItemStream(ctx, database.ItemStreamQuery{Limit: 2})
+		assert.NoError(t, err)
+		assert.True(t, hasMore)
+		assert.Len(t, items, 2)
+		assert.Equal(t, 3, got.Limit)
+		// the stream stays behind the clock
+		assert.False(t, got.Until.IsZero())
+		assert.True(t, got.Until.Before(before))
+	})
+
+	t.Run("last page", func(t *testing.T) {
+		f := New(ctx, nil, &mockRepo{
+			findAnalyzedItemsStream: func(q database.ItemStreamQuery) ([]database.StreamItem, error) {
+				return rows, nil
+			},
+		})
+		items, hasMore, err := f.GetItemStream(ctx, database.ItemStreamQuery{Limit: 3})
+		assert.NoError(t, err)
+		assert.False(t, hasMore)
+		assert.Len(t, items, 3)
 	})
 }

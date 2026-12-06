@@ -555,3 +555,7 @@ func (m *mockFeeds) ExtractCategories(item *gofeed.Item) []string {
 	}
 	return []string{"mocked-cat"}
 }
+
+func (m *mockRepo) FindAnalyzedItemsStream(q database.ItemStreamQuery) ([]database.StreamItem, error) {
+	return nil, nil
+}

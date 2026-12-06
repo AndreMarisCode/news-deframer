@@ -1923,3 +1923,176 @@ func TestCreateFeedSchedule(t *testing.T) {
 		}
 	})
 }
+
+func TestFindAnalyzedItemsStream(t *testing.T) {
+	_, baseDB := mustOpenTestRepo(t)
+
+	tx := baseDB.Begin()
+	defer tx.Rollback()
+	repo := NewFromDB(tx)
+
+	uid := uuid.New().String()
+	domain := "stream-" + uid + ".test"
+	lang := "de"
+	feed := Feed{
+		URL:        "http://" + domain + "/rss",
+		RootDomain: &domain,
+		Language:   &lang,
+		Country:    "at",
+		Enabled:    true,
+		Tags:       StringArray{"lead", "public_service_media"},
+	}
+	assert.NoError(t, tx.Create(&feed).Error)
+
+	disabledDomain := "stream-off-" + uid + ".test"
+	disabled := Feed{URL: "http://" + disabledDomain + "/rss", RootDomain: &disabledDomain, Enabled: false}
+	assert.NoError(t, tx.Create(&disabled).Error)
+	// GORM skips the zero value on insert, so the column default (false) may not apply everywhere.
+	assert.NoError(t, tx.Model(&disabled).Update("enabled", false).Error)
+
+	base := time.Now().Add(-time.Hour).UTC().Truncate(time.Microsecond)
+	newItem := func(feedID uuid.UUID, name string, updatedAt time.Time, mutate func(*Item)) Item {
+		item := Item{
+			Hash:         name + "-" + uid,
+			FeedID:       feedID,
+			URL:          "http://" + domain + "/" + name,
+			Content:      "content",
+			ThinkResult:  &ThinkResult{TitleOriginal: "Original " + name, TitleCorrected: "Neutral " + name, Category: "politics", LLMModel: "test-model"},
+			ThinkRating:  0.5,
+			PubDate:      base.Add(-24 * time.Hour),
+			MediaContent: &MediaContent{URL: "http://" + domain + "/" + name + ".jpg", Credit: "Foto"},
+			Authors:      StringArray{"Autorin"},
+		}
+		if mutate != nil {
+			mutate(&item)
+		}
+		assert.NoError(t, tx.Create(&item).Error)
+		assert.NoError(t, tx.Model(&Item{}).Where("id = ?", item.ID).UpdateColumn("updated_at", updatedAt).Error)
+		item.UpdatedAt = updatedAt
+		return item
+	}
+
+	a := newItem(feed.ID, "a", base, nil)
+	b := newItem(feed.ID, "b", base.Add(time.Minute), nil)
+	// c and d share one timestamp: the id decides the order.
+	c := newItem(feed.ID, "c", base.Add(2*time.Minute), nil)
+	d := newItem(feed.ID, "d", base.Add(2*time.Minute), nil)
+	if c.ID.String() > d.ID.String() {
+		c, d = d, c
+	}
+	// never delivered:
+	newItem(feed.ID, "pending", base.Add(time.Minute), func(i *Item) { i.ThinkResult = nil })
+	newItem(feed.ID, "failed", base.Add(time.Minute), func(i *Item) { msg := "boom"; i.ThinkError = &msg; i.ThinkErrorCount = 1 })
+	newItem(disabled.ID, "disabled", base.Add(time.Minute), nil)
+	newItem(feed.ID, "locked", time.Now().Add(5*time.Minute), nil) // thinker lock lives in the future
+
+	assert.NoError(t, tx.Create(&Trend{
+		ItemID: a.ID, FeedID: feed.ID, Language: "de", PubDate: a.PubDate, RootDomain: domain,
+		Sentiments: &Sentiment{Valence: 4.5, Joy: 1.5}, SentimentsDeframed: &Sentiment{Valence: 5},
+	}).Error)
+
+	ids := func(items []StreamItem) []uuid.UUID {
+		out := make([]uuid.UUID, 0, len(items))
+		for _, item := range items {
+			out = append(out, item.ID)
+		}
+		return out
+	}
+	query := func(mutate func(*ItemStreamQuery)) ItemStreamQuery {
+		q := ItemStreamQuery{RootDomain: domain, Until: time.Now(), Limit: 100}
+		if mutate != nil {
+			mutate(&q)
+		}
+		return q
+	}
+
+	t.Run("OrderAndFields", func(t *testing.T) {
+		items, err := repo.FindAnalyzedItemsStream(query(nil))
+		assert.NoError(t, err)
+		assert.Equal(t, []uuid.UUID{a.ID, b.ID, c.ID, d.ID}, ids(items))
+
+		first := items[0]
+		assert.Equal(t, a.Hash, strings.TrimSpace(first.Hash)) // char(64) pads short test hashes
+		assert.Equal(t, a.URL, first.URL)
+		assert.Equal(t, domain, first.Domain)
+		assert.Equal(t, "de", first.Language)
+		assert.Equal(t, "at", first.Country)
+		assert.True(t, base.Equal(first.UpdatedAt))
+		assert.Equal(t, 0.5, first.ThinkRating)
+		assert.Equal(t, StringArray{"Autorin"}, first.Authors)
+		assert.Equal(t, StringArray{"public_service_media"}, first.Tags)
+		if assert.NotNil(t, first.ThinkResult) {
+			assert.Equal(t, "Original a", first.ThinkResult.TitleOriginal)
+			assert.Equal(t, "politics", first.ThinkResult.Category)
+		}
+		if assert.NotNil(t, first.LLMModel) {
+			assert.Equal(t, "test-model", *first.LLMModel)
+		}
+		if assert.NotNil(t, first.MediaContent) {
+			assert.Equal(t, "Foto", first.MediaContent.Credit)
+		}
+		if assert.NotNil(t, first.Sentiments) {
+			assert.Equal(t, 4.5, first.Sentiments.Valence)
+			assert.Equal(t, 1.5, first.Sentiments.Joy)
+		}
+		assert.NotNil(t, first.SentimentsDeframed)
+		assert.Nil(t, items[1].Sentiments)
+	})
+
+	t.Run("CursorPagesWithoutGapsOrRepeats", func(t *testing.T) {
+		var got []uuid.UUID
+		var afterTime *time.Time
+		var afterID *uuid.UUID
+		for page := 0; page < 10; page++ {
+			items, err := repo.FindAnalyzedItemsStream(query(func(q *ItemStreamQuery) {
+				q.Limit = 1
+				q.AfterTime, q.AfterID = afterTime, afterID
+			}))
+			assert.NoError(t, err)
+			if len(items) == 0 {
+				break
+			}
+			got = append(got, items[0].ID)
+			lastTime, lastID := items[0].UpdatedAt, items[0].ID
+			afterTime, afterID = &lastTime, &lastID
+		}
+		assert.Equal(t, []uuid.UUID{a.ID, b.ID, c.ID, d.ID}, got)
+	})
+
+	t.Run("SinceIsInclusiveAndCursorWins", func(t *testing.T) {
+		since := b.UpdatedAt
+		items, err := repo.FindAnalyzedItemsStream(query(func(q *ItemStreamQuery) { q.Since = &since }))
+		assert.NoError(t, err)
+		assert.Equal(t, []uuid.UUID{b.ID, c.ID, d.ID}, ids(items))
+
+		early := base.Add(-time.Hour)
+		items, err = repo.FindAnalyzedItemsStream(query(func(q *ItemStreamQuery) {
+			q.Since = &early
+			q.AfterTime, q.AfterID = &c.UpdatedAt, &c.ID
+		}))
+		assert.NoError(t, err)
+		assert.Equal(t, []uuid.UUID{d.ID}, ids(items))
+	})
+
+	t.Run("Filters", func(t *testing.T) {
+		items, err := repo.FindAnalyzedItemsStream(query(func(q *ItemStreamQuery) { q.Language = "DE"; q.Country = "AT" }))
+		assert.NoError(t, err)
+		assert.Len(t, items, 4)
+
+		items, err = repo.FindAnalyzedItemsStream(query(func(q *ItemStreamQuery) { q.Language = "en" }))
+		assert.NoError(t, err)
+		assert.Empty(t, items)
+
+		items, err = repo.FindAnalyzedItemsStream(query(func(q *ItemStreamQuery) { q.Country = "de" }))
+		assert.NoError(t, err)
+		assert.Empty(t, items)
+
+		items, err = repo.FindAnalyzedItemsStream(query(func(q *ItemStreamQuery) { q.RootDomain = disabledDomain }))
+		assert.NoError(t, err)
+		assert.Empty(t, items)
+
+		items, err = repo.FindAnalyzedItemsStream(query(func(q *ItemStreamQuery) { q.Until = b.UpdatedAt }))
+		assert.NoError(t, err)
+		assert.Equal(t, []uuid.UUID{a.ID, b.ID}, ids(items))
+	})
+}
